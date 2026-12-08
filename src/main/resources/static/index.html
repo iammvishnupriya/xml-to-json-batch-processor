@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XML to JSON Batch Processor</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: Segoe UI, sans-serif; }
+html, body { height: 100%; overflow: hidden; background: #f3f5f9; color: #1e293b; }
+
+.page { height: 100vh; display: flex; flex-direction: column; padding: 12px 24px; gap: 10px; }
+
+.header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+.logo { display: flex; gap: 10px; align-items: center; }
+.logo-icon { font-size: 20px; }
+.logo h2 { font-size: 15px; font-weight: 700; }
+.api-link { color: #4f46e5; text-decoration: none; font-weight: bold; font-size: 13px; }
+
+.container { display: grid; grid-template-columns: 35% 65%; gap: 14px; flex: 1; min-height: 0; }
+
+/* LEFT */
+.left-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+.card-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 12px; }
+label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 5px; }
+input { width: 100%; padding: 8px 10px; border-radius: 7px; border: 1px solid #d1d5db; margin-bottom: 10px; font-size: 12px; outline: none; }
+input:focus { border-color: #4f46e5; }
+.help-text { color: gray; font-size: 11px; margin-bottom: 10px; }
+.btn { width: 100%; padding: 10px; border: none; background: #4f46e5; color: white; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: bold; }
+.btn:hover { opacity: 0.9; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.mapping-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #e5e7eb; font-size: 12px; }
+.mapping-row:last-child { border-bottom: none; }
+.badge { background: #dcfce7; color: #166534; padding: 3px 9px; border-radius: 20px; font-size: 11px; }
+
+/* RIGHT */
+.right-card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); display: flex; flex-direction: column; min-height: 0; }
+.card-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 6px; flex-shrink: 0; }
+.status-row { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; flex-shrink: 0; }
+.status-badge { background: #f1f5f9; color: #64748b; padding: 4px 10px; border-radius: 30px; font-weight: bold; font-size: 11px; }
+.status-badge.completed { background: #dcfce7; color: #166534; }
+.status-badge.failed { background: #fee2e2; color: #991b1b; }
+.status-badge.running { background: #dbeafe; color: #1d4ed8; }
+.job-id, .output-path { font-size: 12px; }
+.output-path { font-weight: bold; color: #15803d; }
+.json-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; flex-shrink: 0; }
+.preview { background: #111827; color: #86efac; padding: 14px; border-radius: 10px; font-size: 12px; font-family: Consolas, monospace; line-height: 1.7; flex: 1; min-height: 0; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">📄</div>
+      <h2>XML to JSON Batch Processor</h2>
+    </div>
+    <a href="/swagger-ui.html" class="api-link">API Docs ↗</a>
+  </div>
+
+  <div class="container">
+
+    <div class="left-col">
+      <div class="card">
+        <h2 class="card-title">Run Conversion</h2>
+        <label>Input XML Path</label>
+        <input type="text" id="inputFile" value="input/recordings.xml">
+        <label>Output JSON Path</label>
+        <input type="text" id="outputFile" value="output/recordings-output.json">
+        <p class="help-text">Paths are relative to the server workspace.</p>
+        <button class="btn" id="runBtn" onclick="runJob()">▶ Run Conversion</button>
+      </div>
+      <div class="card">
+        <h2 style="font-size:0.95rem;font-weight:700;margin-bottom:10px;">Field Mapping</h2>
+        <div class="mapping-row"><span>Recording Title → Title</span><span class="badge">Uppercase</span></div>
+        <div class="mapping-row"><span>Main Artist → Artist</span><span class="badge">Uppercase</span></div>
+      </div>
+    </div>
+
+    <div class="right-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-shrink:0;flex-wrap:wrap;">
+        <span style="font-size:0.95rem;font-weight:700;">Conversion Result</span>
+        <div class="status-badge" id="statusBadge">⏳ AWAITING</div>
+        <span class="job-id" id="jobId" style="font-size:11px;"></span>
+        <span class="output-path" id="outputPath" style="font-size:11px;"></span>
+      </div>
+      <pre class="preview" id="preview">// Run a conversion to see the output here...</pre>
+    </div>
+
+  </div>
+</div>
+<script>
+async function runJob() {
+    const inp = document.getElementById('inputFile').value.trim();
+    const out = document.getElementById('outputFile').value.trim();
+    const btn = document.getElementById('runBtn');
+    const badge = document.getElementById('statusBadge');
+    const preview = document.getElementById('preview');
+
+    btn.disabled = true; btn.textContent = '⏳ Running...';
+    badge.className = 'status-badge running'; badge.textContent = '⏳ RUNNING';
+    document.getElementById('jobId').textContent = '';
+    document.getElementById('outputPath').textContent = '';
+    preview.textContent = '// Processing...';
+
+    try {
+        const r = await fetch(`/api/batch/run?inputFile=${encodeURIComponent(inp)}&outputFile=${encodeURIComponent(out)}`, { method: 'POST' });
+        const d = await r.json();
+        if (!r.ok || d.error) throw new Error(d.error || 'Job failed');
+        const rr = await fetch(`/api/batch/result?inputFile=${encodeURIComponent(inp)}&outputFile=${encodeURIComponent(out)}`);
+        const rd = await rr.json();
+        badge.className = 'status-badge completed'; badge.textContent = '✅ COMPLETED';
+        document.getElementById('jobId').textContent = 'Job ID: ' + d.jobId;
+        document.getElementById('outputPath').textContent = out;
+        preview.textContent = JSON.stringify(rd, null, 2);
+    } catch (e) {
+        badge.className = 'status-badge failed'; badge.textContent = '❌ FAILED';
+        preview.textContent = e.message === 'Failed to fetch'
+            ? '// Backend is not running.\n// Please start the Spring Boot app:\n//   mvn spring-boot:run'
+            : '// Error: ' + e.message;
+    } finally {
+        btn.disabled = false; btn.textContent = '▶ Run Conversion';
+    }
+}
+</script>
+</body>
+</html>
