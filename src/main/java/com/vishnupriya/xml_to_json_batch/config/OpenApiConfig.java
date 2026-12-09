@@ -34,7 +34,7 @@ public class OpenApiConfig {
                                 .url("http://www.apache.org/licenses/LICENSE-2.0.html")))
                 .externalDocs(new ExternalDocumentation()
                         .description("GitHub Repository")
-                        .url("https://github.com/vishnupriya/xml-to-json-batch"))
+                        .url("https://github.com/iammvishnupriya/xml-to-json-batch-processor"))
                 .servers(List.of(
                         new Server()
                                 .url(appServerUrl)
